@@ -12,6 +12,7 @@ from pdf_vault.config import (
 )
 from pdf_vault.ui.components.sidebar import Sidebar
 from pdf_vault.ui.screens.dashboard_screen import DashboardScreen
+from pdf_vault.ui.screens.encrypt_screen import EncryptScreen
 from pdf_vault.ui.theme import COLORS, configure_theme
 
 
@@ -20,7 +21,6 @@ class PDFVaultApp(ctk.CTk):
 
     def __init__(self):
         configure_theme()
-
         super().__init__()
 
         self.title(WINDOW_TITLE)
@@ -61,6 +61,17 @@ class PDFVaultApp(ctk.CTk):
     def navigate(self, screen_id: str) -> None:
         """Display the selected application screen."""
 
+        # Keep the encryption screen alive until its worker finishes.
+        if (
+            isinstance(self.current_screen, EncryptScreen)
+            and self.current_screen.is_processing
+        ):
+            self.current_screen._show_status(
+                "Please wait for encryption to finish before navigating.",
+                "warning",
+            )
+            return
+
         if self.current_screen is not None:
             self.current_screen.destroy()
 
@@ -71,6 +82,8 @@ class PDFVaultApp(ctk.CTk):
                 self.content_area,
                 on_navigate=self.navigate,
             )
+        elif screen_id == "encrypt":
+            screen = EncryptScreen(self.content_area)
         else:
             screen = self._create_placeholder_screen(screen_id)
 
@@ -86,7 +99,6 @@ class PDFVaultApp(ctk.CTk):
         """Display a temporary screen until its tool is implemented."""
 
         screen_names = {
-            "encrypt": "Encrypt PDF",
             "decrypt": "Decrypt PDF",
             "verify": "Verify PDF",
         }
