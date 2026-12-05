@@ -3,7 +3,7 @@
 
 **Secure your PDF documents. Keep your privacy.**
 
-PDF Vault is a Windows desktop application built with Python for protecting PDF documents through password-based encryption.
+A Python-based desktop application with a CustomTkinter graphical interface. It uses pypdf for PDF manipulation and cryptography-related libraries for secure document encryption. The application is designed to work offline.
 
 The project aims to provide a simple, professional and completely offline PDF security experience, with support for individual and batch document processing.
 
