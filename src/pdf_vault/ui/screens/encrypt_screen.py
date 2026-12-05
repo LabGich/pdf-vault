@@ -217,6 +217,7 @@ class EncryptScreen(ctk.CTkFrame):
             pady=(0, 12),
         )
 
+        # live password confirmation feedback
         self.confirmation_entry = ctk.CTkEntry(
             section,
             height=42,
@@ -228,6 +229,24 @@ class EncryptScreen(ctk.CTkFrame):
             padx=20,
             pady=(0, 10),
         )
+        
+        self.confirmation_entry.bind(
+            "<KeyRelease>",
+            self._validate_password_confirmation,
+        )
+
+        self.confirmation_feedback = ctk.CTkLabel(
+            section,
+            text="",
+            font=FONTS["small"],
+            text_color=COLORS["text_muted"],
+        )
+        self.confirmation_feedback.pack(
+            anchor="w",
+            padx=20,
+            pady=(0, 10),
+        )
+
 
         self.show_confirmation = ctk.BooleanVar(value=False)
 
@@ -356,10 +375,16 @@ class EncryptScreen(ctk.CTkFrame):
                 text_color=COLORS["success"],
             )
 
-            self.status_label.configure(
-                text="PDF selected successfully.",
-                text_color=COLORS["success"],
-            )
+            if self.selected_file.parent.resolve() == self.output_directory.resolve():
+                self._show_status(
+                    "Select a different output folder before encrypting.",
+                    "warning",
+                )
+            else:
+                self._show_status(
+                    "PDF selected successfully.",
+                    "success",
+                )
 
         except PDFVaultError as error:
             self.selected_file = None
@@ -401,6 +426,21 @@ class EncryptScreen(ctk.CTkFrame):
             self.output_label.configure(
                 text=str(self.output_directory),
             )
+            if (
+                self.selected_file is not None
+                and self.selected_file.parent.resolve()
+                == self.output_directory.resolve()
+            ):
+                self._show_status(
+                    "This is the original PDF folder. "
+                    "Choose a different output folder.",
+                    "warning",
+                )
+            else:
+                self._show_status(
+                    "Output folder selected successfully.",
+                    "success",
+                )
 
     def _toggle_password_visibility(self):
         """Show or hide the encryption password."""
@@ -416,8 +456,9 @@ class EncryptScreen(ctk.CTkFrame):
             show="" if self.show_confirmation.get() else "*"
         )
 
+    
     def _update_password_strength(self, _event=None):
-        """Provide a basic visual indication of password strength."""
+        """Update password strength and confirmation feedback."""
 
         password = self.password_entry.get()
 
@@ -426,33 +467,69 @@ class EncryptScreen(ctk.CTkFrame):
                 text="Password strength: Not entered",
                 text_color=COLORS["text_muted"],
             )
-            return
-
-        score = sum(
-            (
-                len(password) >= MIN_PASSWORD_LENGTH,
-                any(char.islower() for char in password),
-                any(char.isupper() for char in password),
-                any(char.isdigit() for char in password),
-                any(not char.isalnum() for char in password),
-                len(password) >= 16,
-            )
-        )
-
-        if len(password) < MIN_PASSWORD_LENGTH or score <= 2:
-            strength = "Weak"
-            color = COLORS["danger"]
-        elif score <= 4:
-            strength = "Moderate"
-            color = COLORS["warning"]
         else:
-            strength = "Strong"
-            color = COLORS["success"]
+            score = sum(
+                (
+                    len(password) >= MIN_PASSWORD_LENGTH,
+                    any(char.islower() for char in password),
+                    any(char.isupper() for char in password),
+                    any(char.isdigit() for char in password),
+                    any(not char.isalnum() for char in password),
+                    len(password) >= 16,
+                )
+            )
 
-        self.strength_label.configure(
-            text=f"Password strength: {strength}",
-            text_color=color,
+            if len(password) < MIN_PASSWORD_LENGTH or score <= 2:
+                strength = "Weak"
+                color = COLORS["danger"]
+            elif score <= 4:
+                strength = "Moderate"
+                color = COLORS["warning"]
+            else:
+                strength = "Strong"
+                color = COLORS["success"]
+
+            self.strength_label.configure(
+                text=f"Password strength: {strength}",
+                text_color=color,
+            )
+
+        if self.confirmation_entry.get():
+            self._validate_password_confirmation()
+
+
+    def _validate_password_confirmation(self, _event=None) -> bool:
+        """Validate password confirmation and provide immediate feedback."""
+
+        password = self.password_entry.get()
+        confirmation = self.confirmation_entry.get()
+
+        if not confirmation:
+            self.confirmation_feedback.configure(text="")
+            self.confirmation_entry.configure(
+                border_color=COLORS["border"],
+            )
+            return False
+
+        if password != confirmation:
+            self.confirmation_feedback.configure(
+                text="Passwords do not match.",
+                text_color=COLORS["danger"],
+            )
+            self.confirmation_entry.configure(
+                border_color=COLORS["danger"],
+            )
+            return False
+
+        self.confirmation_feedback.configure(
+            text="Passwords match.",
+            text_color=COLORS["success"],
         )
+        self.confirmation_entry.configure(
+            border_color=COLORS["success"],
+        )
+
+        return True
 
     def _start_encryption(self):
         """Validate the form and start background encryption."""
@@ -485,10 +562,30 @@ class EncryptScreen(ctk.CTkFrame):
             )
             return
 
-        if password != confirmation:
+        if not confirmation:
+            self.confirmation_entry.focus_set()
             self._show_status(
-                "The passwords do not match.",
+                "Please confirm your encryption password.",
                 "danger",
+            )
+            return
+
+        if not self._validate_password_confirmation():
+            self.confirmation_entry.focus_set()
+            self._show_status(
+                "Your passwords do not match. Please check the confirmation.",
+                "danger",
+            )
+            return
+
+        if (
+            self.selected_file.parent.resolve()
+            == self.output_directory.resolve()
+        ):
+            self._show_status(
+                "Choose a different output folder. "
+                "The original PDF must be preserved.",
+                "warning",
             )
             return
 
