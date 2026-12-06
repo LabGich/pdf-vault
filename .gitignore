@@ -50,9 +50,8 @@ secrets/
 *.log
 logs/
 
-# Generated executable files
+# Generated executables
 *.exe
-*.spec
 
 # User documents - never commit personal PDFs
 input/*
