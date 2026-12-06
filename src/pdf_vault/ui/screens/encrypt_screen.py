@@ -272,7 +272,7 @@ class EncryptScreen(ctk.CTkFrame):
 
         output_row = ctk.CTkFrame(
             section,
-            fg_color="transparent",
+            fg_color="transparent", 
         )
         output_row.pack(
             fill="x",
@@ -303,8 +303,9 @@ class EncryptScreen(ctk.CTkFrame):
             command=self._select_output_directory,
         ).pack(side="right", padx=(10, 0))
 
+    
     def _build_action_section(self, parent):
-        """Build the encryption button and processing feedback."""
+        """Build the encryption action and status panel."""
 
         action = ctk.CTkFrame(
             parent,
@@ -322,24 +323,76 @@ class EncryptScreen(ctk.CTkFrame):
             hover_color=COLORS["primary_hover"],
             command=self._start_encryption,
         )
-        self.encrypt_button.pack(anchor="w")
+        self.encrypt_button.pack(anchor="w", pady=(0, 16))
+
+        # Dedicated operation status panel.
+        self.status_panel = ctk.CTkFrame(
+            action,
+            fg_color=COLORS["surface"],
+            corner_radius=LAYOUT["corner_radius"],
+        )
+        self.status_panel.pack(fill="x")
+
+        status_header = ctk.CTkFrame(
+            self.status_panel,
+            fg_color="transparent",
+        )
+        status_header.pack(
+            fill="x",
+            padx=18,
+            pady=(14, 8),
+        )
+
+        self.status_indicator = ctk.CTkLabel(
+            status_header,
+            text="●",
+            font=("Segoe UI", 13),
+            text_color=COLORS["text_muted"],
+        )
+        self.status_indicator.pack(side="left")
+
+        ctk.CTkLabel(
+            status_header,
+            text="Operation status",
+            font=FONTS["body_bold"],
+            text_color=COLORS["text_primary"],
+        ).pack(side="left", padx=(8, 0))
+
+        self.status_state_label = ctk.CTkLabel(
+            status_header,
+            text="READY",
+            font=FONTS["small"],
+            text_color=COLORS["text_secondary"],
+        )
+        self.status_state_label.pack(side="right")
 
         self.progress_bar = ctk.CTkProgressBar(
-            action,
+            self.status_panel,
             height=8,
             progress_color=COLORS["primary"],
         )
-        self.progress_bar.pack(fill="x", pady=(18, 8))
+        self.progress_bar.pack(
+            fill="x",
+            padx=18,
+            pady=(4, 10),
+        )
         self.progress_bar.set(0)
 
         self.status_label = ctk.CTkLabel(
-            action,
+            self.status_panel,
             text="Ready to encrypt.",
             font=FONTS["small"],
             text_color=COLORS["text_secondary"],
             anchor="w",
+            wraplength=650,
+            justify="left",
         )
-        self.status_label.pack(anchor="w")
+        self.status_label.pack(
+            fill="x",
+            padx=18,
+            pady=(0, 15),
+        )
+
 
     def _select_pdf(self):
         """Open a dialog to select a PDF document."""
@@ -693,20 +746,48 @@ class EncryptScreen(ctk.CTkFrame):
             text="Encrypt PDF",
         )
 
+    
     def _show_status(self, message: str, status_type: str):
-        """Display a status message using the appropriate colour."""
+        """Display the operation status and update its visual state."""
 
-        status_colors = {
-            "success": COLORS["success"],
-            "danger": COLORS["danger"],
-            "warning": COLORS["warning"],
-            "info": COLORS["text_secondary"],
+        status_config = {
+            "success": {
+                "label": "COMPLETED",
+                "color": COLORS["success"],
+            },
+            "danger": {
+                "label": "FAILED",
+                "color": COLORS["danger"],
+            },
+            "warning": {
+                "label": "ATTENTION",
+                "color": COLORS["warning"],
+            },
+            "info": {
+                "label": "PROCESSING",
+                "color": COLORS["primary"],
+            },
         }
+
+        config = status_config.get(
+            status_type,
+            {
+                "label": "READY",
+                "color": COLORS["text_secondary"],
+            },
+        )
+
+        self.status_indicator.configure(
+            text_color=config["color"],
+        )
+
+        self.status_state_label.configure(
+            text=config["label"],
+            text_color=config["color"],
+        )
 
         self.status_label.configure(
             text=message,
-            text_color=status_colors.get(
-                status_type,
-                COLORS["text_secondary"],
-            ),
+            text_color=config["color"],
         )
+
