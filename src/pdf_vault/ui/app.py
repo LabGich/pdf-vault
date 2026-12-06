@@ -14,6 +14,7 @@ from pdf_vault.ui.components.sidebar import Sidebar
 from pdf_vault.ui.screens.dashboard_screen import DashboardScreen
 from pdf_vault.ui.screens.decrypt_screen import DecryptScreen
 from pdf_vault.ui.screens.encrypt_screen import EncryptScreen
+from pdf_vault.ui.screens.verify_screen import VerifyScreen
 from pdf_vault.ui.theme import COLORS, configure_theme
 
 
@@ -62,19 +63,20 @@ class PDFVaultApp(ctk.CTk):
     def navigate(self, screen_id: str) -> None:
         """Display the selected application screen."""
 
-        # Keep active processing screens alive until their workers finish.
+        # Prevent navigation while a background operation is running.
         if (
             isinstance(
                 self.current_screen,
-                (EncryptScreen, DecryptScreen),
+                (EncryptScreen, DecryptScreen, VerifyScreen),
             )
             and self.current_screen.is_processing
         ):
-            operation = (
-                "encryption"
-                if isinstance(self.current_screen, EncryptScreen)
-                else "decryption"
-            )
+            if isinstance(self.current_screen, EncryptScreen):
+                operation = "encryption"
+            elif isinstance(self.current_screen, DecryptScreen):
+                operation = "decryption"
+            else:
+                operation = "verification"
 
             self.current_screen._show_status(
                 f"Please wait for {operation} to finish before navigating.",
@@ -96,6 +98,8 @@ class PDFVaultApp(ctk.CTk):
             screen = EncryptScreen(self.content_area)
         elif screen_id == "decrypt":
             screen = DecryptScreen(self.content_area)
+        elif screen_id == "verify":
+            screen = VerifyScreen(self.content_area)
         else:
             screen = self._create_placeholder_screen(screen_id)
 
@@ -108,11 +112,7 @@ class PDFVaultApp(ctk.CTk):
         self.current_screen = screen
 
     def _create_placeholder_screen(self, screen_id: str):
-        """Display a temporary screen until its tool is implemented."""
-
-        screen_names = {
-            "verify": "Verify PDF",
-        }
+        """Display a fallback screen for an unsupported navigation target."""
 
         screen = ctk.CTkFrame(
             self.content_area,
@@ -120,11 +120,9 @@ class PDFVaultApp(ctk.CTk):
             corner_radius=0,
         )
 
-        title = screen_names.get(screen_id, "PDF Vault")
-
         ctk.CTkLabel(
             screen,
-            text=title,
+            text="Page not found",
             font=("Segoe UI", 24, "bold"),
             text_color=COLORS["text_primary"],
         ).pack(
@@ -135,7 +133,7 @@ class PDFVaultApp(ctk.CTk):
 
         ctk.CTkLabel(
             screen,
-            text="This workspace is currently under development.",
+            text=f"The requested page '{screen_id}' is unavailable.",
             font=("Segoe UI", 13),
             text_color=COLORS["text_secondary"],
         ).pack(
